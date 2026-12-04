@@ -269,8 +269,30 @@ test('without the keep-warm plugin there is no keep-warm section', async ($, on)
   await ui.unmount()
 })
 
+test('on Windows the data reader is started with pythonw, so no console window flashes on each poll', async ($, on) => {
+  const started: string[] = []
+  on('command.register', () => ({ value: { command: 'landing-train' } }))
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('session.cwd', () => ({ value: 'C:\\work\\shop' }))
+  on('process.run', (_, e) => {
+    started.push(e.argv.join(' '))
+    const isProbe = e.argv.includes('-c')
+    return { value: { exitCode: 0, stdout: isProbe ? '' : JSON.stringify(IDLE), stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+  })
+  const clock = mock.clock(on, { now: NOW * 1000 })
+  await $.session.start({ cwd: 'C:\\work\\shop', surface: 'vscode', isInteractive: true })
+  await clock.settle()
+  expect(started[0]).toMatch(/^pythonw -c .*os\.name == 'nt'/)
+  expect(started[1]).toMatch(/^pythonw -I .*snapshot\.py --repo C:\\work\\shop$/)
+  const ui = await $.ui.mount({ ...PANE, surface: 'vscode' })
+  expect((await ui.find({ type: 'Text', text: /Queue/ }))?.text ?? 'NOTHING').toContain('Queue (0)')
+  await ui.unmount()
+})
+
 test('the data reader is started with whichever Python this machine has', async ($, on) => {
-  // python3 is the Windows shortcut that fails; python works. Every other call is answered as usual.
+  // No pythonw (Linux), or it said this is not Windows (macOS); python3 is the Windows shortcut that
+  // fails; python works. Every other call is answered as usual.
   const started: string[] = []
   on('command.register', () => ({ value: { command: 'landing-train' } }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
@@ -285,9 +307,10 @@ test('the data reader is started with whichever Python this machine has', async 
   const clock = mock.clock(on, { now: NOW * 1000 })
   await $.session.start({ cwd: 'C:\\work\\shop', surface: 'vscode', isInteractive: true })
   await clock.settle()
-  expect(started[0]).toContain('python3 -c')
-  expect(started[1]).toContain('python -c')
-  expect(started[2]).toMatch(/^python -I .*snapshot\.py --repo C:\\work\\shop$/)
+  expect(started[0]).toContain('pythonw -c')
+  expect(started[1]).toContain('python3 -c')
+  expect(started[2]).toContain('python -c')
+  expect(started[3]).toMatch(/^python -I .*snapshot\.py --repo C:\\work\\shop$/)
   const ui = await $.ui.mount({ ...PANE, surface: 'vscode' })
   expect((await ui.find({ type: 'Text', text: /Queue/ }))?.text ?? 'NOTHING').toContain('Queue (0)')
   await ui.unmount()

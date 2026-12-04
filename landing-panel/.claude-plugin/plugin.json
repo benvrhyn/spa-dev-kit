@@ -1,6 +1,6 @@
 {
   "name": "land-train-panel",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "description": "A live panel of the repository's landing train: who is queued, who rides, the gates' progress, what was refused and why.",
   "types": "./types/index.d.ts",
   "license": "MIT"

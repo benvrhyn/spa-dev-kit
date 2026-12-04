@@ -343,6 +343,24 @@ class SnapshotTests(unittest.TestCase):
         s = self.read()
         self.assertEqual(("develop", 4), (s["branch"], s["limit"]))
 
+    def test_a_program_the_reader_starts_gets_no_console_window_on_windows(self):
+        # The panel polls every 3 seconds. On Windows a git, gh or docker started with a console window
+        # flashes that window on the person's screen each time. The child reports whether it was given one.
+        if os.name == "nt":
+            # The reader runs as the panel runs it, under pythonw: with no console of its own (DETACHED_PROCESS).
+            # A program it starts without the flag gets a new console window; with it, none.
+            child = "import ctypes; print(bool(ctypes.windll.kernel32.GetConsoleWindow()))"
+            reader = ("import importlib.util, sys; s = importlib.util.spec_from_file_location('snapshot', sys.argv[1]); "
+                      "m = importlib.util.module_from_spec(s); s.loader.exec_module(m); "
+                      "print(m.run([sys.executable, '-c', sys.argv[2]]))")
+            out = subprocess.run([sys.executable, "-c", reader, str(SCRIPT), child], capture_output=True, text=True,
+                                 check=True, creationflags=0x00000008)
+            self.assertEqual("False", out.stdout.strip())
+        else:
+            # Elsewhere there is no console window to hide, and the flag Windows needs must not be passed.
+            self.assertEqual({}, snap.NO_WINDOW)
+            self.assertEqual("ok", (snap.run([sys.executable, "-c", "print('ok')"]) or "").strip())
+
 
 if __name__ == "__main__":
     unittest.main()

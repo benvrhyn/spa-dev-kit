@@ -121,9 +121,16 @@ def read_json(path):
         return None
 
 
+# On Windows, a console program (git, gh, docker) started by a process that has no console of its own,
+# such as pythonw, gets a new console window. The panel polls every 3 seconds, so each one would flash a
+# window on the person's screen. CREATE_NO_WINDOW gives it a console that is never shown.
+NO_WINDOW = {"creationflags": 0x08000000} if os.name == "nt" else {}
+
+
 def run(argv, cwd=None, timeout=10):
     try:
-        p = subprocess.run(argv, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
+        p = subprocess.run(argv, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                           timeout=timeout, **NO_WINDOW)
         return p.stdout if p.returncode == 0 else None
     except (OSError, subprocess.SubprocessError):
         return None

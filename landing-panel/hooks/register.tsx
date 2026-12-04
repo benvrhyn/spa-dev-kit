@@ -61,12 +61,23 @@ async function poll($: EngineInterface, force: boolean) {
 
 // Linux and macOS have `python3`. Windows usually has `python` or the `py` launcher, and its `python3`
 // can be a shortcut that only prints "Python was not found". So each is asked to run one line first.
+//
+// On Windows `pythonw` is asked first. It is the same Python without a console: `python` is a console
+// program, so every poll (one every 3 seconds) would flash a window on the person's screen. Its output
+// still reaches the panel through the pipe. The line it runs also checks that this is Windows, so on
+// macOS, whose `pythonw` is for GUI programs, it is passed over for `python3`.
+const CANDIDATES: readonly (readonly [readonly string[], string])[] = [
+  [['pythonw'], "import os, sys; sys.exit(0 if os.name == 'nt' and sys.version_info >= (3, 9) else 1)"],
+  [['python3'], 'import sys; sys.exit(0 if sys.version_info >= (3, 9) else 1)'],
+  [['python'], 'import sys; sys.exit(0 if sys.version_info >= (3, 9) else 1)'],
+  [['py', '-3'], 'import sys; sys.exit(0 if sys.version_info >= (3, 9) else 1)'],
+]
 let python: readonly string[] | null = null
 async function findPython($: EngineInterface): Promise<readonly string[]> {
   if (python) return python
-  for (const candidate of [['python3'], ['python'], ['py', '-3']] as const) {
+  for (const [candidate, check] of CANDIDATES) {
     try {
-      const r = await $.process.run([...candidate, '-c', 'import sys; sys.exit(0 if sys.version_info >= (3, 9) else 1)'], { timeoutMs: 15000 })
+      const r = await $.process.run([...candidate, '-c', check], { timeoutMs: 15000 })
       if (r.exitCode === 0) {
         python = candidate
         return candidate
@@ -75,7 +86,7 @@ async function findPython($: EngineInterface): Promise<readonly string[]> {
       // not on this machine: try the next name
     }
   }
-  throw new Error('no Python 3.9 or newer found (tried python3, python, py -3)')
+  throw new Error('no Python 3.9 or newer found (tried pythonw, python3, python, py -3)')
 }
 
 async function pollOnce($: EngineInterface, force: boolean) {

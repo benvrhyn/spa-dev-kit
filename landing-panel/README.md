@@ -79,11 +79,17 @@ counters.
 
 It needs Git for Windows and Python 3.9+ (`python3`, `python` or `py`).
 
+The panel polls every 3 seconds, so it must not open a window each time. It starts the reader with
+`pythonw`, the Python that has no console, when there is one, and the reader starts `git`, `gh` and
+`docker` with their consoles hidden. Without `pythonw` it falls back to `python3`, `python` or `py`,
+and a console window may then flash on each poll.
+
 What is proven, and how:
 
 | Checked | By |
 |---|---|
-| The reader's 16 tests, and the reader watching one real landing from start to finish | Automated, on `windows-latest`, on every push |
+| The reader's 17 tests, and the reader watching one real landing from start to finish | Automated, on `windows-latest`, on every push |
+| A program the reader starts gets no console window | One of those tests, run the way the panel runs the reader: with no console of its own |
 | The pane draws in Claude Code inside Cursor | One person, on an earlier version that showed less |
 
 Not checked by anyone yet:
